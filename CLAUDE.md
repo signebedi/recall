@@ -66,6 +66,10 @@ and the UI degrades.
 - `app/db.py` — raw `sqlite3`, one connection per operation via the
   `connect()` context manager (WAL, foreign keys on). Tables: `users`,
   `credentials`, `sessions`, `items`.
+- `app/admin.py` — CLI (`python -m app.admin`) for one-time registration
+  access codes: `create`, `disable CODE`, `list`. Registration is
+  invitation-only; `/api/auth/register/begin` rejects requests without a
+  usable code.
 - `app/auth.py` — WebAuthn via `py_webauthn`. Pending challenges live in an
   in-process dict keyed by a short-lived token the client echoes back —
   single-worker only by design; move to the DB if you ever add workers.

@@ -194,6 +194,24 @@ a.btn { text-decoration: none; }
   min-height: 1.6em;
 }
 
+/* --- access code entry --- */
+#register-code { margin-bottom: 16px; }
+#register-code label { display: block; font-weight: 700; margin-bottom: 8px; }
+#access-code {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 /* --- editor / results --- */
 textarea {
   width: 100%;

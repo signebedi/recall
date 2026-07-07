@@ -63,6 +63,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 class RegisterBegin(BaseModel):
     display_name: str = "You"
+    access_code: str = ""
 
 
 class RegisterComplete(BaseModel):
@@ -106,7 +107,13 @@ def health() -> dict:
 
 @app.post("/api/auth/register/begin")
 def register_begin(body: RegisterBegin) -> JSONResponse:
-    options_json, token = auth.begin_registration(body.display_name)
+    access_code = body.access_code.strip().upper()
+    if not db.access_code_is_usable(access_code):
+        raise HTTPException(
+            status_code=400,
+            detail="That code did not work. Check it and try again.",
+        )
+    options_json, token = auth.begin_registration(body.display_name, access_code)
     return JSONResponse({"options": options_json, "token": token})
 
 

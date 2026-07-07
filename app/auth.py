@@ -49,16 +49,17 @@ class _Pending:
     challenge: bytes
     user_id: str
     expires_at: float
+    access_code: str = ""
 
 
 # token -> pending challenge
 _pending: dict[str, _Pending] = {}
 
 
-def _stash(challenge: bytes, user_id: str) -> str:
+def _stash(challenge: bytes, user_id: str, access_code: str = "") -> str:
     _prune()
     token = secrets.token_urlsafe(24)
-    _pending[token] = _Pending(challenge, user_id, time.time() + _CHALLENGE_TTL)
+    _pending[token] = _Pending(challenge, user_id, time.time() + _CHALLENGE_TTL, access_code)
     return token
 
 
@@ -75,8 +76,11 @@ def _prune() -> None:
 
 # --- registration --------------------------------------------------------
 
-def begin_registration(display_name: str) -> tuple[str, str]:
-    """Return (options_json, pending_token) for a brand new passkey."""
+def begin_registration(display_name: str, access_code: str = "") -> tuple[str, str]:
+    """Return (options_json, pending_token) for a brand new passkey.
+
+    The caller has already checked the access code is usable; it is carried in
+    the pending entry and consumed when the registration completes."""
     settings = get_settings()
     user_id = secrets.token_urlsafe(16)
     user_handle = user_id.encode("utf-8")
@@ -92,7 +96,7 @@ def begin_registration(display_name: str) -> tuple[str, str]:
             user_verification=UserVerificationRequirement.PREFERRED,
         ),
     )
-    token = _stash(options.challenge, user_id)
+    token = _stash(options.challenge, user_id, access_code)
     return options_to_json(options), token
 
 
@@ -110,6 +114,11 @@ def complete_registration(token: str, display_name: str, credential_json: str) -
         expected_rp_id=settings.rp_id,
         require_user_verification=False,
     )
+
+    # Consume the one-time code only after the passkey itself verified, so a
+    # failed attempt does not burn the code.
+    if not db.use_access_code(pending.access_code, pending.user_id):
+        raise ValueError("That code no longer works. Please ask for a new one.")
 
     db.create_user(pending.user_id, display_name or "You")
     db.add_credential(

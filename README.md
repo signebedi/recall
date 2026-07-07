@@ -64,9 +64,18 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"   # for SECRET_KEY
 ./run.sh            # or: uvicorn app.main:app --port 8000
 ```
 
-Open `http://localhost:8000`, tap **Set up a new passkey**, and you are in.
-A plain-language guide for the end user lives at `/help`, linked from the
-bottom of every screen.
+Registration is invitation-only. Generate a one-time access code, then open
+`http://localhost:8000`, tap **Set up a new passkey**, and type the code in:
+
+```bash
+./venv/bin/python -m app.admin create        # prints a 6-character code
+./venv/bin/python -m app.admin list          # every code and its status
+./venv/bin/python -m app.admin disable CODE  # revoke a code nobody used yet
+```
+
+Each code works exactly once and can be disabled at any point before it is
+redeemed. A plain-language guide for the end user lives at `/help`, linked
+from the bottom of every screen.
 
 The first time you ask for notes / to-do / email, the OpenAI key is used. The
 first time you dictate, faster-whisper downloads its model (the `base` model is
@@ -152,8 +161,9 @@ config because it serves its own frontend from the same origin.
 ```
 app/
   config.py         settings from environment
-  db.py             SQLite: users, credentials, sessions, items
+  db.py             SQLite: users, credentials, sessions, items, access_codes
   auth.py           WebAuthn passkey registration + sign-in
+  admin.py          CLI: create / disable / list access codes
   transcription.py  faster-whisper wrapper (model loads lazily)
   ai_actions.py     the three OpenAI actions
   main.py           FastAPI routes
@@ -170,7 +180,7 @@ server boots instantly and you can develop without a GPU or a key loaded.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/auth/register/begin` `/complete` | create a passkey |
+| POST | `/api/auth/register/begin` `/complete` | create a passkey (needs an access code) |
 | POST | `/api/auth/login/begin` `/complete` | sign in with a passkey |
 | POST | `/api/auth/logout` | sign out |
 | GET | `/api/auth/me` | current user |

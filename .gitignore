@@ -174,7 +174,7 @@ cython_debug/
 # Project-specific files
 excludes/
 .vscode
-.claude/settings.local.json
+.claude/settings.local.json*
 recall.db
 recall.db-wal
 recall.db-shm

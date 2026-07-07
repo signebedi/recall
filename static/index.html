@@ -35,6 +35,14 @@
           Sign in with your passkey. On your iPhone or iPad that means Face ID,
           Touch ID, or your device passcode. There is no password to remember.
         </p>
+        <div id="register-code" class="hidden">
+          <label for="access-code">Your access code</label>
+          <input id="access-code" type="text" maxlength="6"
+                 autocomplete="one-time-code" autocapitalize="characters"
+                 spellcheck="false" />
+          <p class="muted">Type the six character code your helper gave you,
+             then tap the button again.</p>
+        </div>
         <div class="btn-row">
           <button class="btn primary" id="btn-login" type="button">Sign in with passkey</button>
           <button class="btn ghost" id="btn-register" type="button">Set up a new passkey</button>

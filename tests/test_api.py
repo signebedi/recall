@@ -71,7 +71,11 @@ def test_stale_session_cookie_rejected(client):
 # --- passkey registration and sign in ----------------------------------------
 
 def test_register_begin_returns_options_and_token(client):
-    r = client.post("/api/auth/register/begin", json={"display_name": "Sam"})
+    code = db.create_access_code()
+    r = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Sam", "access_code": code},
+    )
     assert r.status_code == 200
     data = r.json()
     options = json.loads(data["options"])
@@ -79,6 +83,91 @@ def test_register_begin_returns_options_and_token(client):
     assert options["rp"]["id"] == "localhost"
     assert options["user"]["displayName"] == "Sam"
     assert data["token"]
+
+
+def test_register_begin_without_valid_code_is_400(client):
+    for payload in (
+        {"display_name": "Sam"},
+        {"display_name": "Sam", "access_code": ""},
+        {"display_name": "Sam", "access_code": "WRONG2"},
+    ):
+        r = client.post("/api/auth/register/begin", json=payload)
+        assert r.status_code == 400
+        assert "code" in r.json()["detail"].lower()
+
+
+def test_register_begin_accepts_lowercase_code(client):
+    code = db.create_access_code()
+    r = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Sam", "access_code": f" {code.lower()} "},
+    )
+    assert r.status_code == 200
+
+
+def _fake_verification():
+    """Stands in for a verified WebAuthn attestation."""
+    import types
+
+    return types.SimpleNamespace(
+        credential_id=secrets.token_bytes(16),
+        credential_public_key=secrets.token_bytes(32),
+        sign_count=0,
+    )
+
+
+def test_registration_consumes_access_code(client, monkeypatch):
+    monkeypatch.setattr(
+        auth, "verify_registration_response", lambda **kw: _fake_verification()
+    )
+    code = db.create_access_code()
+
+    begin = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Sam", "access_code": code},
+    ).json()
+    r = client.post(
+        "/api/auth/register/complete",
+        json={"token": begin["token"], "display_name": "Sam", "credential": {"id": "x"}},
+    )
+    assert r.status_code == 200
+    assert db.get_access_code(code)["used_at"] is not None
+
+    # The code is one-time: a second registration cannot start with it.
+    r = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Eve", "access_code": code},
+    )
+    assert r.status_code == 400
+
+
+def test_register_begin_rejects_disabled_code(client):
+    code = db.create_access_code()
+    assert db.disable_access_code(code)
+    r = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Sam", "access_code": code},
+    )
+    assert r.status_code == 400
+
+
+def test_code_disabled_between_begin_and_complete_is_400(client, monkeypatch):
+    monkeypatch.setattr(
+        auth, "verify_registration_response", lambda **kw: _fake_verification()
+    )
+    code = db.create_access_code()
+    begin = client.post(
+        "/api/auth/register/begin",
+        json={"display_name": "Sam", "access_code": code},
+    ).json()
+    assert db.disable_access_code(code)
+
+    r = client.post(
+        "/api/auth/register/complete",
+        json={"token": begin["token"], "display_name": "Sam", "credential": {"id": "x"}},
+    )
+    assert r.status_code == 400
+    assert "code" in r.json()["detail"].lower()
 
 
 def test_register_complete_with_expired_token_is_400(client):

@@ -141,11 +141,28 @@ async function register() {
     setStatus($("#auth-status"), problem, "error");
     return;
   }
+  // Setting up a passkey needs a one-time access code from the admin. The
+  // first tap reveals the code box; the second tap submits it.
+  const codeBox = $("#register-code");
+  const codeInput = $("#access-code");
+  if (codeBox.classList.contains("hidden")) {
+    codeBox.classList.remove("hidden");
+    setStatus($("#auth-status"), "");
+    codeInput.focus();
+    return;
+  }
+  const accessCode = codeInput.value.trim().toUpperCase();
+  if (accessCode.length !== 6) {
+    setStatus($("#auth-status"),
+      "Please type the six character code your helper gave you.", "error");
+    codeInput.focus();
+    return;
+  }
   try {
     setStatus($("#auth-status"), "");
     const begin = await (await api("/api/auth/register/begin", {
       method: "POST",
-      body: JSON.stringify({ display_name: "You" }),
+      body: JSON.stringify({ display_name: "You", access_code: accessCode }),
     })).json();
 
     const options = prepCreate(JSON.parse(begin.options));
@@ -411,6 +428,9 @@ function escapeHtml(s) {
 function wire() {
   $("#btn-login").addEventListener("click", login);
   $("#btn-register").addEventListener("click", register);
+  $("#access-code").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") register();
+  });
   $("#sign-out").addEventListener("click", signOut);
 
   $("#record").addEventListener("click", toggleRecord);

@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS sessions (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS access_codes (
+    code        TEXT PRIMARY KEY,             -- 6 chars from an unambiguous alphabet
+    created_at  INTEGER NOT NULL,
+    used_at     INTEGER,
+    used_by     TEXT,                         -- user id; no FK: consumed just before the user row exists
+    disabled_at INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS items (
     id          TEXT PRIMARY KEY,
     user_id     TEXT NOT NULL,
@@ -155,6 +163,70 @@ def get_session_user(token: str) -> Optional[sqlite3.Row]:
 def delete_session(token: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+
+# --- access codes ----------------------------------------------------------
+
+# No 0/O/1/I/L, so a code read out loud or written down cannot be mistyped.
+ACCESS_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def create_access_code() -> str:
+    """Generate, store, and return a unique one-time registration code."""
+    with connect() as conn:
+        while True:
+            code = "".join(secrets.choice(ACCESS_CODE_ALPHABET) for _ in range(6))
+            try:
+                conn.execute(
+                    "INSERT INTO access_codes (code, created_at) VALUES (?, ?)",
+                    (code, now()),
+                )
+            except sqlite3.IntegrityError:
+                continue  # collision; draw again
+            return code
+
+
+def get_access_code(code: str) -> Optional[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM access_codes WHERE code = ?", (code,)
+        ).fetchone()
+
+
+def access_code_is_usable(code: str) -> bool:
+    row = get_access_code(code)
+    return row is not None and row["used_at"] is None and row["disabled_at"] is None
+
+
+def use_access_code(code: str, user_id: str) -> bool:
+    """Atomically consume an unused, enabled code. Returns False if it was
+    already used, disabled, or never existed."""
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE access_codes SET used_at = ?, used_by = ? "
+            "WHERE code = ? AND used_at IS NULL AND disabled_at IS NULL",
+            (now(), user_id, code),
+        )
+        return cur.rowcount == 1
+
+
+def disable_access_code(code: str) -> bool:
+    """Disable an unused code so it can never be redeemed. Returns False if it
+    was already used, already disabled, or never existed."""
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE access_codes SET disabled_at = ? "
+            "WHERE code = ? AND used_at IS NULL AND disabled_at IS NULL",
+            (now(), code),
+        )
+        return cur.rowcount == 1
+
+
+def list_access_codes() -> list[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM access_codes ORDER BY created_at DESC"
+        ).fetchall()
 
 
 # --- items ---------------------------------------------------------------
