@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e7ecec" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1b2326" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Recall</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <a class="btn small ghost hidden" href="#main" id="skip-link">Skip to content</a>
+
+  <div class="wrap">
+    <header class="app-header">
+      <div>
+        <h1>Recall</h1>
+        <p class="sub">Speak. We tidy it up.</p>
+      </div>
+      <button class="btn small ghost hidden" id="sign-out" type="button">Sign out</button>
+    </header>
+
+    <main id="main">
+      <!-- region: live announcements for screen readers -->
+      <div id="live" aria-live="polite" class="sr-only" style="position:absolute;left:-9999px"></div>
+
+      <!-- SIGN IN -->
+      <section id="view-auth" class="card" aria-label="Sign in">
+        <h2>Welcome</h2>
+        <p class="muted">
+          Sign in with your passkey. On your iPhone or iPad that means Face ID,
+          Touch ID, or your device passcode. There is no password to remember.
+        </p>
+        <div class="btn-row">
+          <button class="btn primary" id="btn-login" type="button">Sign in with passkey</button>
+          <button class="btn ghost" id="btn-register" type="button">Set up a new passkey</button>
+        </div>
+        <div id="auth-status"></div>
+      </section>
+
+      <!-- HOME / RECORD -->
+      <section id="view-home" class="card recorder hidden" aria-label="Record">
+        <h2>What would you like to say?</h2>
+        <p class="muted">Tap the circle, speak, then tap it again to stop.</p>
+        <button class="record-btn" id="record" type="button"
+                data-state="idle"
+                aria-label="Start recording">
+          <span class="ring" aria-hidden="true">
+            <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 11a7 7 0 0 0 14 0"></path>
+              <line x1="12" y1="18" x2="12" y2="22"></line>
+            </svg>
+          </span>
+          <span id="record-label">Tap to record</span>
+        </button>
+        <div class="timer" id="timer" aria-hidden="true"></div>
+      </section>
+
+      <!-- REVIEW transcript + choose action -->
+      <section id="view-review" class="card hidden" aria-label="Review and choose">
+        <h2>Here is what you said</h2>
+        <p class="muted">Read it over and fix anything that came out wrong.</p>
+        <label for="transcript" class="sr-only">Your dictation</label>
+        <textarea id="transcript" aria-label="Your dictation"></textarea>
+        <div class="spacer"></div>
+        <h2>Now, what should I make?</h2>
+        <div class="btn-row">
+          <button class="btn primary" data-action="notes" type="button">Clean up as notes</button>
+          <button class="btn primary" data-action="todo" type="button">Make a to-do list</button>
+          <button class="btn primary" data-action="email" type="button">Draft an email</button>
+          <button class="btn ghost" id="record-again" type="button">Record something new</button>
+        </div>
+      </section>
+
+      <!-- RESULT -->
+      <section id="view-result" class="card hidden" aria-label="Result">
+        <h2 id="result-title">Result</h2>
+        <div class="result-body" id="result-body"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="btn-save" type="button">Save to Apple Notes</button>
+          <button class="btn" id="btn-copy" type="button">Copy text</button>
+          <button class="btn ghost" id="btn-done" type="button">Done</button>
+        </div>
+        <div id="result-status"></div>
+      </section>
+
+      <!-- BUSY -->
+      <section id="view-busy" class="card hidden" aria-label="Working">
+        <div class="busy">
+          <div class="timer" aria-hidden="true">●</div>
+          <p id="busy-label" class="dots">Working</p>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section id="view-history" class="hidden" aria-label="Saved items">
+        <h2>Recently made</h2>
+        <p class="muted">Everything you make is kept here, in case you need it again.</p>
+        <div id="history-list"></div>
+        <div class="spacer"></div>
+        <button class="btn primary" id="btn-new" type="button">Make something new</button>
+      </section>
+    </main>
+
+    <footer class="center">
+      <a class="btn small ghost" href="/help">How to use this app</a>
+    </footer>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

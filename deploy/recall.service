@@ -1,0 +1,23 @@
+# Recall as a systemd user service, so it survives reboots and session ends.
+# %h is the home directory of the user the service runs as; adjust the paths
+# if the checkout is not at ~/Code/tbi-app.
+#
+# Install, as the user that owns the checkout:
+#   cp deploy/recall.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now recall
+# To keep it running while you are logged out:
+#   sudo loginctl enable-linger $USER
+
+[Unit]
+Description=Recall dictation assistant
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Code/tbi-app
+ExecStart=%h/Code/tbi-app/run.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
