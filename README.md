@@ -83,10 +83,18 @@ small; this happens once).
 
 ---
 
-## Running on a home server, reached over a VPN
+## Running on a home server
 
-This is the intended setup: the app runs on a home server, and someone reaches
-it from Safari on an iPhone after joining the VPN, over HTTPS.
+The app runs on a home server and someone reaches it from Safari on an iPhone,
+over HTTPS. Two shapes of that, both through Tailscale:
+
+- **`tailscale serve`** - private to your tailnet. The person needs the
+  Tailscale app and has to be on your tailnet (or have this one node shared with
+  them). Nothing is exposed to the internet.
+- **`tailscale funnel`** - public HTTPS over TLS on a `*.ts.net` address. The
+  person just opens a link in Safari; no VPN app, no tailnet membership. This
+  suits the intended user, who may find installing and connecting a VPN app
+  hard. See the security note in that section before turning it on.
 
 The one rule that makes or breaks it: **use a hostname, never an IP address.**
 
@@ -96,7 +104,7 @@ will look fine but the passkey prompt and the record button will both fail with
 confusing errors. So the phone must reach the server by a real name with a real
 certificate. The app logs a loud warning at startup if `RP_ID` is an IP.
 
-### Easiest path: Tailscale (you already run it)
+### Private to your tailnet: Tailscale serve
 
 Tailscale gives every machine a stable MagicDNS name and can issue a real
 certificate, so the phone gets a trusted HTTPS hostname over the tailnet with no
@@ -110,17 +118,102 @@ tailscale serve --bg --https=443 http://127.0.0.1:8000
 tailscale serve status        # shows the URL, e.g. https://recall.tailnet-name.ts.net
 ```
 
-Then in `.env`, point the app at that exact hostname:
+Then in `.env`, point the app at that exact hostname and bind it to localhost so
+it is reachable only through the tailnet proxy:
 
 ```
 RP_ID=recall.tailnet-name.ts.net
 ORIGIN=https://recall.tailnet-name.ts.net
+HOST=127.0.0.1
+FORWARDED_ALLOW_IPS=127.0.0.1
 ```
 
 Your friend joins the tailnet (or you share just this node with them), opens
 that URL in Safari, sets up a passkey once, and is in. Because the tailnet name
 is the same whether at home or away, the passkey keeps working anywhere on the
-VPN.
+tailnet.
+
+### Reachable from anywhere: Tailscale Funnel (public HTTPS)
+
+Funnel publishes the app on the public internet at your `*.ts.net` name, over
+TLS, using a real Let's Encrypt certificate that Tailscale provisions for you.
+Nobody needs the Tailscale app or a spot on your tailnet - they open the link
+and sign in. That is the point for this app: the intended user should not have
+to install and connect a VPN before they can use it.
+
+**First enable Funnel for the tailnet** (once). In the Tailscale admin console:
+
+- On the **DNS** page, turn on **MagicDNS** and **HTTPS Certificates**.
+- Give this node the **Funnel** attribute in your ACL policy (Access Controls).
+  The `tailscale funnel` command below prints the exact policy snippet and a link
+  if it is not yet allowed, so you can just run it and follow the prompt.
+
+Then on the home server:
+
+```bash
+# publish the local app to the internet over https (Funnel allows 443/8443/10000)
+tailscale funnel --bg --https=443 http://127.0.0.1:8000
+tailscale funnel status       # shows the public URL, https://recall.tailnet-name.ts.net
+```
+
+`.env` is the same as for serve - the hostname is identical, only the reach
+differs:
+
+```
+RP_ID=recall.tailnet-name.ts.net
+ORIGIN=https://recall.tailnet-name.ts.net
+HOST=127.0.0.1
+FORWARDED_ALLOW_IPS=127.0.0.1
+```
+
+To take it back off the internet:
+
+```bash
+tailscale funnel --https=443 off      # (tailscale serve keeps working privately)
+```
+
+**Security note.** Funnel means anyone on the internet can reach the sign-in
+page. What keeps the app safe is the design, not obscurity: registration is
+invitation-only (each account needs a one-time access code you generate on the
+server with `python -m app.admin create`), and sign-in is a passkey bound to the
+person's device - there is no password anywhere to guess, phish, or leak. Even
+so, only turn Funnel on if the person truly needs to reach it without Tailscale;
+`tailscale serve` (private) is the safer default. There is no rate limiting
+built in, so keep unused access codes disabled.
+
+### Running in a Proxmox Ubuntu LXC
+
+A common home for this is an unprivileged Ubuntu LXC on Proxmox. Tailscale needs
+the TUN device, which an unprivileged container cannot see by default -
+`tailscale up` fails with `CreateTUN ... operation not permitted` / "is
+CONFIG_TUN enabled?". Pass the device through from the **Proxmox host**: edit
+`/etc/pve/lxc/<CTID>.conf` and add
+
+```
+lxc.cgroup2.devices.allow: c 10:200 rwm
+lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+```
+
+then `pct restart <CTID>`. (Making the container privileged also works, but
+passing just the one device into an unprivileged container is safer.)
+
+Inside the container (Ubuntu):
+
+```bash
+# Tailscale
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up             # open the printed URL to authenticate the node
+
+# Recall
+sudo apt update && sudo apt install -y python3-venv git
+git clone <your-repo-url> tbi-app && cd tbi-app
+python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+cp .env.example .env          # set OPENAI_API_KEY, SECRET_KEY, RP_ID/ORIGIN, HOST, FORWARDED_ALLOW_IPS
+```
+
+Then keep the app running with systemd (below) and turn on `tailscale serve` or
+`tailscale funnel` as above. Both persist across reboots, so once set they come
+back on their own.
 
 ### Keeping it running with systemd
 
@@ -148,8 +241,9 @@ required. Set `RP_ID` and `ORIGIN` to that hostname.
 `tailscale serve`, Caddy, or nginx will terminate TLS and forward to uvicorn on
 `127.0.0.1:8000`. That is fine: the cookie `Secure` flag and the passkey origin
 come from `ORIGIN` in your config, not from the proxied request, so set `ORIGIN`
-to the https URL and everything lines up. If you want uvicorn to honour the
-proxy's forwarded headers, run it with `--forwarded-allow-ips='127.0.0.1'`.
+to the https URL and everything lines up. To have uvicorn honour the proxy's
+forwarded headers (accurate client IPs and scheme in the logs), set
+`FORWARDED_ALLOW_IPS=127.0.0.1` in `.env`; `run.sh` passes it to uvicorn.
 
 You do not need to open any ports to the internet, and the app needs no CORS
 config because it serves its own frontend from the same origin.
