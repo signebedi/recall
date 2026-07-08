@@ -70,6 +70,10 @@ and the UI degrades.
   access codes: `create`, `disable CODE`, `list`. Registration is
   invitation-only; `/api/auth/register/begin` rejects requests without a
   usable code.
+- `app/service.py` — CLI (`python -m app.service`) that installs the app as a
+  systemd service (`install`/`uninstall`/`status`, system by default or
+  `--user`). The generated unit just runs `run.sh`, which loads `.env`, so the
+  service uses the same config you tested by hand.
 - `app/auth.py` — WebAuthn via `py_webauthn`. Pending challenges live in an
   in-process dict keyed by a short-lived token the client echoes back —
   single-worker only by design; move to the DB if you ever add workers.

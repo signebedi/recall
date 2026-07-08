@@ -217,16 +217,29 @@ back on their own.
 
 ### Keeping it running with systemd
 
-`deploy/recall.service` runs the app as a systemd user service so it survives
-reboots and closed terminals. It assumes the checkout is at `~/Code/tbi-app`;
-edit the two paths if yours lives elsewhere.
+The app can install itself as a systemd service. It writes a unit that runs
+`./run.sh` from this checkout (which loads your `.env`), so the service uses the
+exact configuration you tested by hand. On a home server or LXC, use a system
+service - it starts at boot with nobody logged in:
 
 ```bash
-cp deploy/recall.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now recall
-sudo loginctl enable-linger $USER   # keep it running while logged out
+sudo ./venv/bin/python -m app.service install     # system service, runs on boot
+./venv/bin/python -m app.service status
+sudo ./venv/bin/python -m app.service uninstall
 ```
+
+Prefer a per-user service? Add `--user` (it needs linger to run while you are
+logged out; the installer prints the command). Use `--print` to see the unit
+without installing anything, and `--run-as USER` to set which user a system
+service runs as (defaults to the invoking user).
+
+```bash
+./venv/bin/python -m app.service install --user
+./venv/bin/python -m app.service install --print     # inspect only
+```
+
+`deploy/recall.service` is the same thing as a hand-editable template, if you
+would rather copy it in yourself.
 
 ### Alternative: your own internal domain + Let's Encrypt
 
