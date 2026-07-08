@@ -180,6 +180,9 @@ async function register() {
   } catch (err) {
     if (err.name === "NotAllowedError") {
       setStatus($("#auth-status"), "Setup was cancelled. You can try again.", "error");
+    } else if (err.name === "SecurityError") {
+      setStatus($("#auth-status"),
+        "This web address is not set up for passkeys. Please tell your helper.", "error");
     } else {
       setStatus($("#auth-status"), err.message, "error");
     }
@@ -210,6 +213,9 @@ async function login() {
   } catch (err) {
     if (err.name === "NotAllowedError") {
       setStatus($("#auth-status"), "Sign-in was cancelled. You can try again.", "error");
+    } else if (err.name === "SecurityError") {
+      setStatus($("#auth-status"),
+        "This web address is not set up for passkeys. Please tell your helper.", "error");
     } else {
       setStatus($("#auth-status"),
         "Could not sign in. If this is your first time, set up a passkey.", "error");

@@ -109,6 +109,13 @@ def cmd_install(scope: str, name: str, run_as: str, print_only: bool) -> int:
         return 1
     if not os.access(RUN_SH, os.X_OK):
         RUN_SH.chmod(0o755)
+    if not (PROJECT_ROOT / "venv" / "bin" / "uvicorn").exists():
+        print(
+            f"Warning: no venv at {PROJECT_ROOT / 'venv'}. The service runs run.sh, "
+            "which needs it, and will fail to start without it. Create it first:\n"
+            "  python3 -m venv venv && ./venv/bin/pip install -r requirements.txt",
+            file=sys.stderr,
+        )
     if not ENV_FILE.exists():
         print(f"Note: no .env at {ENV_FILE}; the service will run on defaults.")
 

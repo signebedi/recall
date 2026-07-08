@@ -48,6 +48,23 @@ def test_warns_on_default_secret_key(monkeypatch):
     assert "SECRET_KEY" in warnings
 
 
+def test_warns_when_rp_id_does_not_match_origin(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "rp_id", "recall.example.com", raising=False)
+    monkeypatch.setattr(settings, "origin", "https://recall.other.net", raising=False)
+    warnings = " ".join(configuration_warnings())
+    assert "did not match the origin" in warnings
+
+
+def test_no_mismatch_warning_when_rp_id_is_a_parent_of_origin(monkeypatch):
+    # A parent domain is a valid RP_ID for a subdomain origin.
+    settings = get_settings()
+    monkeypatch.setattr(settings, "rp_id", "example.com", raising=False)
+    monkeypatch.setattr(settings, "origin", "https://recall.example.com", raising=False)
+    warnings = " ".join(configuration_warnings())
+    assert "did not match the origin" not in warnings
+
+
 # --- ai_actions ----------------------------------------------------------------
 
 def _fake_client(reply: str):

@@ -54,14 +54,13 @@ Requires Python 3.10+.
 
 ```bash
 cd tbi-app
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 
 cp .env.example .env
 # edit .env: set OPENAI_API_KEY, and a random SECRET_KEY
 python -c "import secrets; print(secrets.token_urlsafe(48))"   # for SECRET_KEY
 
-./run.sh            # or: uvicorn app.main:app --port 8000
+./run.sh            # or: ./venv/bin/uvicorn app.main:app --port 8000
 ```
 
 Registration is invitation-only. Generate a one-time access code, then open

@@ -10,6 +10,7 @@ from __future__ import annotations
 import ipaddress
 import os
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -82,6 +83,21 @@ def configuration_warnings() -> list[str]:
             f"ORIGIN is not https ({s.origin}). Passkeys and the microphone need "
             "a trusted secure context. A self-signed certificate is not enough; "
             "use a real certificate (Tailscale and Let's Encrypt both issue one)."
+        )
+
+    # RP_ID must be the ORIGIN's host, or a parent domain of it. If it is not,
+    # the browser rejects every passkey with "the requested RP ID did not match
+    # the origin" - the most common setup mistake after pointing at an IP.
+    host = (urlsplit(s.origin).hostname or "").lower()
+    rp = s.rp_id.strip().lower()
+    if host and rp and host != rp and not host.endswith("." + rp):
+        out.append(
+            f"RP_ID ({s.rp_id}) does not match the address in ORIGIN ({s.origin}). "
+            "Passkeys fail with 'the requested RP ID did not match the origin' "
+            "unless RP_ID is the ORIGIN host, or a parent of it. Set RP_ID to the "
+            "hostname in ORIGIN (for Tailscale, your machine.tailnet.ts.net name), "
+            "and open the app at that exact address - not an IP, a short name, or "
+            "localhost."
         )
 
     if s.secret_key in {"change-me", "change-me-in-production"}:
